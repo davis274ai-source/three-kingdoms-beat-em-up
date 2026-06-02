@@ -1,0 +1,810 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>赤壁街亭 - Beat 'em up</title>
+  <style>
+    :root {
+      --ink: #201812;
+      --paper: #f4ead0;
+      --bronze: #b8752a;
+      --red: #9b231d;
+      --jade: #2b706b;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      background: #16110d;
+      color: var(--paper);
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      touch-action: none;
+    }
+
+    #game-wrap {
+      position: fixed;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      background:
+        radial-gradient(circle at 25% 20%, rgba(184, 117, 42, 0.18), transparent 30%),
+        linear-gradient(#221813 0%, #1a1410 100%);
+    }
+
+    canvas {
+      width: min(100vw, calc(100vh * 16 / 9));
+      height: min(100vh, calc(100vw * 9 / 16));
+      max-width: 100vw;
+      max-height: 100vh;
+      display: block;
+      image-rendering: auto;
+      background: #1a1410;
+      box-shadow: 0 0 0 1px rgba(255,255,255,0.06), 0 24px 80px rgba(0,0,0,0.35);
+    }
+
+    .hud {
+      position: fixed;
+      top: 12px;
+      left: 50%;
+      width: min(960px, calc(100vw - 24px));
+      transform: translateX(-50%);
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 10px;
+      pointer-events: none;
+      user-select: none;
+    }
+
+    .panel {
+      min-height: 58px;
+      padding: 9px 12px;
+      border: 1px solid rgba(244, 234, 208, 0.24);
+      background: rgba(29, 20, 14, 0.72);
+      backdrop-filter: blur(8px);
+      border-radius: 8px;
+    }
+
+    .bars {
+      display: grid;
+      gap: 8px;
+    }
+
+    .bar-row {
+      display: grid;
+      grid-template-columns: 52px 1fr;
+      gap: 8px;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0;
+      text-shadow: 0 1px 0 #000;
+    }
+
+    .bar {
+      height: 12px;
+      overflow: hidden;
+      border: 1px solid rgba(244, 234, 208, 0.28);
+      background: rgba(0,0,0,0.35);
+      border-radius: 4px;
+    }
+
+    .fill {
+      height: 100%;
+      width: 100%;
+      transform-origin: left center;
+      background: linear-gradient(90deg, #c33a28, #f0a23a);
+    }
+
+    .fill.stamina {
+      background: linear-gradient(90deg, #277d78, #7fd0b4);
+    }
+
+    .score {
+      width: 156px;
+      display: grid;
+      align-content: center;
+      justify-items: end;
+      gap: 2px;
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .score b {
+      font-size: 20px;
+      line-height: 1;
+      color: #ffd88a;
+    }
+
+    .touch {
+      position: fixed;
+      inset: auto 0 0 0;
+      height: 168px;
+      display: none;
+      justify-content: space-between;
+      align-items: end;
+      padding: 0 max(18px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+      pointer-events: none;
+      user-select: none;
+    }
+
+    .dpad {
+      width: 132px;
+      height: 132px;
+      display: grid;
+      grid-template-columns: repeat(3, 44px);
+      grid-template-rows: repeat(3, 44px);
+      pointer-events: auto;
+    }
+
+    .touch button {
+      border: 1px solid rgba(244, 234, 208, 0.22);
+      background: rgba(32, 24, 18, 0.68);
+      color: var(--paper);
+      border-radius: 8px;
+      font-size: 18px;
+      font-weight: 900;
+      backdrop-filter: blur(10px);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.08), 0 8px 24px rgba(0,0,0,0.25);
+      pointer-events: auto;
+      touch-action: none;
+    }
+
+    .touch button:active,
+    .touch button.active {
+      background: rgba(155, 35, 29, 0.82);
+      border-color: rgba(255, 216, 138, 0.55);
+    }
+
+    .up { grid-column: 2; grid-row: 1; }
+    .left { grid-column: 1; grid-row: 2; }
+    .right { grid-column: 3; grid-row: 2; }
+    .down { grid-column: 2; grid-row: 3; }
+
+    .actions {
+      width: 158px;
+      height: 132px;
+      position: relative;
+      pointer-events: auto;
+    }
+
+    .attack,
+    .dash {
+      position: absolute;
+      border-radius: 50%;
+    }
+
+    .attack {
+      right: 0;
+      bottom: 0;
+      width: 82px;
+      height: 82px;
+      background: rgba(155, 35, 29, 0.78);
+      font-size: 22px;
+    }
+
+    .dash {
+      left: 0;
+      bottom: 12px;
+      width: 58px;
+      height: 58px;
+      background: rgba(43, 112, 107, 0.74);
+      font-size: 14px;
+    }
+
+    .overlay {
+      position: fixed;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: 16px;
+      background: rgba(10, 7, 5, 0.62);
+      backdrop-filter: blur(7px);
+      color: var(--paper);
+      text-align: center;
+    }
+
+    .card {
+      width: calc(100% - 72px);
+      max-width: 520px;
+      padding: 24px;
+      border-radius: 8px;
+      border: 1px solid rgba(244, 234, 208, 0.22);
+      background: rgba(29, 20, 14, 0.9);
+      box-shadow: 0 30px 90px rgba(0,0,0,0.45);
+    }
+
+    .card h1 {
+      margin: 0 0 10px;
+      font-size: clamp(28px, 6vw, 46px);
+      letter-spacing: 0;
+      color: #ffd88a;
+    }
+
+    .card p {
+      margin: 8px 0;
+      color: rgba(244, 234, 208, 0.82);
+      line-height: 1.55;
+      overflow-wrap: anywhere;
+    }
+
+    .start {
+      margin-top: 18px;
+      width: 180px;
+      height: 46px;
+      border: 0;
+      border-radius: 8px;
+      background: linear-gradient(180deg, #cf4b2f, #8f201b);
+      color: #fff4d3;
+      font-size: 16px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+
+    @media (pointer: coarse), (max-width: 860px) {
+      .touch { display: flex; }
+      .hud { top: 8px; }
+      .panel { min-height: 50px; padding: 8px 10px; }
+      .score { width: 126px; }
+    }
+
+    @media (max-width: 520px) {
+      .hud {
+        grid-template-columns: 1fr;
+      }
+      .score {
+        width: auto;
+        justify-items: start;
+        min-height: 36px;
+      }
+      .card {
+        padding: 20px 16px;
+      }
+      .card p {
+        font-size: 14px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-wrap">
+    <canvas id="game" width="960" height="540" aria-label="Beat em up game canvas"></canvas>
+  </div>
+
+  <div class="hud" aria-hidden="true">
+    <div class="panel bars">
+      <div class="bar-row"><span>氣血</span><div class="bar"><div id="hpFill" class="fill"></div></div></div>
+      <div class="bar-row"><span>體力</span><div class="bar"><div id="staminaFill" class="fill stamina"></div></div></div>
+    </div>
+    <div class="panel score">
+      <span>斬將</span>
+      <b id="scoreText">0</b>
+    </div>
+  </div>
+
+  <div class="touch" aria-hidden="true">
+    <div class="dpad">
+      <button class="up" data-key="up">▲</button>
+      <button class="left" data-key="left">◀</button>
+      <button class="right" data-key="right">▶</button>
+      <button class="down" data-key="down">▼</button>
+    </div>
+    <div class="actions">
+      <button class="dash" data-key="dash">衝</button>
+      <button class="attack" data-key="attack">斬</button>
+    </div>
+  </div>
+
+  <div id="overlay" class="overlay">
+    <div class="card">
+      <h1>赤壁街亭</h1>
+      <p>橫向捲軸清兵戰。WASD/方向鍵移動，J 攻擊，K 衝刺。</p>
+      <p>手機用下方按鍵。推進到城門，擊敗守將通關。</p>
+      <button id="startBtn" class="start">出陣</button>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+    const hpFill = document.getElementById('hpFill');
+    const staminaFill = document.getElementById('staminaFill');
+    const scoreText = document.getElementById('scoreText');
+    const overlay = document.getElementById('overlay');
+    const startBtn = document.getElementById('startBtn');
+
+    const W = canvas.width;
+    const H = canvas.height;
+    const WORLD_W = 3200;
+    const GROUND_TOP = 330;
+    const GROUND_BOTTOM = 486;
+    const keys = Object.create(null);
+    const assets = {};
+
+    let state = 'menu';
+    let cameraX = 0;
+    let lastTime = 0;
+    let score = 0;
+    let waveIndex = 0;
+    let bossSpawned = false;
+    let victory = false;
+    let player;
+    let actors = [];
+    let effects = [];
+
+    function clamp(v, min, max) {
+      return Math.max(min, Math.min(max, v));
+    }
+
+    function dist(a, b) {
+      return Math.hypot(a.x - b.x, (a.y - b.y) * 1.65);
+    }
+
+    function loadImage(name, src) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => {
+          assets[name] = chromaToTransparent(img);
+          resolve();
+        };
+        img.onerror = reject;
+        img.src = src;
+      });
+    }
+
+    function chromaToTransparent(img) {
+      const off = document.createElement('canvas');
+      off.width = img.naturalWidth;
+      off.height = img.naturalHeight;
+      const octx = off.getContext('2d');
+      octx.drawImage(img, 0, 0);
+      const data = octx.getImageData(0, 0, off.width, off.height);
+      for (let i = 0; i < data.data.length; i += 4) {
+        const r = data.data[i], g = data.data[i + 1], b = data.data[i + 2];
+        if (r > 205 && g < 70 && b > 185) data.data[i + 3] = 0;
+      }
+      octx.putImageData(data, 0, 0);
+      return off;
+    }
+
+    class Actor {
+      constructor(type, x, y, opts = {}) {
+        this.type = type;
+        this.x = x;
+        this.y = y;
+        this.vx = 0;
+        this.vy = 0;
+        this.dir = opts.dir || 1;
+        this.hp = opts.hp || 100;
+        this.maxHp = this.hp;
+        this.stamina = 100;
+        this.width = opts.width || 86;
+        this.height = opts.height || 118;
+        this.speed = opts.speed || 140;
+        this.attackRange = opts.attackRange || 92;
+        this.attackDamage = opts.attackDamage || 18;
+        this.cooldown = 0;
+        this.hitStun = 0;
+        this.invuln = 0;
+        this.attackTimer = 0;
+        this.combo = 0;
+        this.dead = false;
+        this.frameT = 0;
+        this.action = 'idle';
+        this.boss = !!opts.boss;
+        this.sheet = opts.sheet || 'enemy';
+      }
+
+      get row() {
+        if (this.action === 'run') return 1;
+        if (this.action === 'attack') return 2;
+        if (this.action === 'hurt' || this.dead) return 3;
+        return 0;
+      }
+
+      update(dt) {
+        this.frameT += dt;
+        this.cooldown = Math.max(0, this.cooldown - dt);
+        this.hitStun = Math.max(0, this.hitStun - dt);
+        this.invuln = Math.max(0, this.invuln - dt);
+        this.attackTimer = Math.max(0, this.attackTimer - dt);
+        if (this.attackTimer === 0 && this.action === 'attack') this.action = 'idle';
+        if (this.hitStun > 0) {
+          this.x += this.vx * dt;
+          this.vx *= Math.pow(0.02, dt);
+          this.y = clamp(this.y + this.vy * dt, GROUND_TOP, GROUND_BOTTOM);
+          return;
+        }
+        if (this.type !== 'player') this.ai(dt);
+      }
+
+      ai(dt) {
+        if (this.dead || state !== 'play') return;
+        const d = dist(this, player);
+        this.dir = player.x >= this.x ? 1 : -1;
+        const desiredY = player.y - this.y;
+        if (d > this.attackRange || Math.abs(desiredY) > 32) {
+          this.action = 'run';
+          this.x += this.dir * this.speed * dt;
+          this.y += clamp(desiredY, -1, 1) * this.speed * 0.52 * dt;
+        } else {
+          this.action = 'idle';
+          if (this.cooldown <= 0) this.attack(player);
+        }
+        this.x = clamp(this.x, 80, WORLD_W - 90);
+        this.y = clamp(this.y, GROUND_TOP, GROUND_BOTTOM);
+      }
+
+      attack(target) {
+        this.action = 'attack';
+        this.attackTimer = 0.32;
+        this.cooldown = this.type === 'player' ? 0.22 : (this.boss ? 0.85 : 1.1);
+        setTimeout(() => {
+          if (state !== 'play' || this.dead) return;
+          if (dist(this, target) <= this.attackRange && Math.abs(this.y - target.y) < 42) {
+            target.takeHit(this.attackDamage, this.dir);
+            effects.push(new HitSpark(target.x - target.dir * 28, target.y - 70));
+          }
+        }, 120);
+      }
+
+      takeHit(damage, fromDir) {
+        if (this.invuln > 0 || this.dead) return;
+        this.hp -= damage;
+        this.action = 'hurt';
+        this.hitStun = 0.22;
+        this.invuln = this.type === 'player' ? 0.45 : 0.15;
+        this.vx = fromDir * 190;
+        this.vy = 0;
+        this.dir = -fromDir;
+        effects.push(new FloatText(this.x, this.y - this.height, '-' + damage));
+        if (this.hp <= 0) {
+          this.dead = true;
+          this.action = 'hurt';
+          if (this.type !== 'player') {
+            score += this.boss ? 500 : 100;
+            effects.push(new FloatText(this.x, this.y - 130, this.boss ? '守將已破' : '破'));
+          }
+        }
+      }
+
+      draw() {
+        const sheet = assets[this.sheet];
+        const cols = 4, rows = 4;
+        const sw = sheet.width / cols;
+        const sh = sheet.height / rows;
+        const frame = Math.floor(this.frameT * (this.action === 'run' ? 9 : 6)) % 4;
+        const sx = frame * sw;
+        const sy = this.row * sh;
+        const scale = this.boss ? 1.35 : 1;
+        const dw = this.width * scale;
+        const dh = this.height * scale;
+        const screenX = this.x - cameraX;
+        const flicker = this.invuln > 0 && Math.floor(this.invuln * 20) % 2 === 0;
+        if (flicker) ctx.globalAlpha = 0.52;
+        ctx.save();
+        ctx.translate(screenX, this.y);
+        ctx.scale(this.dir, 1);
+        ctx.drawImage(sheet, sx, sy, sw, sh, -dw / 2, -dh, dw, dh);
+        ctx.restore();
+        ctx.globalAlpha = 1;
+        if (this.type !== 'player' && !this.dead) drawEnemyBar(screenX, this.y - dh - 10, this.hp / this.maxHp, this.boss);
+      }
+    }
+
+    class HitSpark {
+      constructor(x, y) {
+        this.x = x;
+        this.y = y;
+        this.t = 0;
+        this.life = 0.22;
+      }
+      update(dt) { this.t += dt; }
+      draw() {
+        const p = this.t / this.life;
+        ctx.save();
+        ctx.translate(this.x - cameraX, this.y);
+        ctx.globalAlpha = 1 - p;
+        ctx.strokeStyle = '#ffd88a';
+        ctx.lineWidth = 4;
+        for (let i = 0; i < 7; i++) {
+          const a = i * Math.PI * 2 / 7;
+          const r = 12 + p * 34;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(a) * 8, Math.sin(a) * 5);
+          ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r * 0.58);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+
+    class FloatText {
+      constructor(x, y, text) {
+        this.x = x;
+        this.y = y;
+        this.text = text;
+        this.t = 0;
+        this.life = 0.65;
+      }
+      update(dt) { this.t += dt; this.y -= 42 * dt; }
+      draw() {
+        ctx.save();
+        ctx.globalAlpha = 1 - this.t / this.life;
+        ctx.fillStyle = '#ffe6a3';
+        ctx.font = '800 18px system-ui';
+        ctx.textAlign = 'center';
+        ctx.strokeStyle = '#23130b';
+        ctx.lineWidth = 4;
+        ctx.strokeText(this.text, this.x - cameraX, this.y);
+        ctx.fillText(this.text, this.x - cameraX, this.y);
+        ctx.restore();
+      }
+    }
+
+    function drawEnemyBar(x, y, pct, boss) {
+      const w = boss ? 92 : 54;
+      ctx.fillStyle = 'rgba(0,0,0,0.52)';
+      ctx.fillRect(x - w / 2, y, w, 6);
+      ctx.fillStyle = boss ? '#d7a03a' : '#b73927';
+      ctx.fillRect(x - w / 2, y, w * clamp(pct, 0, 1), 6);
+    }
+
+    function resetGame() {
+      score = 0;
+      waveIndex = 0;
+      bossSpawned = false;
+      victory = false;
+      effects = [];
+      player = new Actor('player', 130, 418, {
+        hp: 140,
+        width: 98,
+        height: 132,
+        speed: 210,
+        attackRange: 122,
+        attackDamage: 23,
+        sheet: 'player'
+      });
+      actors = [player];
+      spawnWave();
+      cameraX = 0;
+    }
+
+    function spawnWave() {
+      const bases = [
+        [560, 720, 900],
+        [1220, 1410, 1560, 1680],
+        [2040, 2190, 2350, 2480]
+      ];
+      const row = bases[waveIndex] || [];
+      for (const x of row) {
+        actors.push(new Actor('enemy', x, 360 + Math.random() * 110, {
+          hp: 52 + waveIndex * 10,
+          width: 78,
+          height: 116,
+          speed: 108 + waveIndex * 8,
+          attackRange: 78,
+          attackDamage: 12 + waveIndex * 2,
+          dir: -1,
+          sheet: 'enemy'
+        }));
+      }
+    }
+
+    function spawnBoss() {
+      bossSpawned = true;
+      actors.push(new Actor('enemy', 2860, 410, {
+        hp: 230,
+        width: 88,
+        height: 126,
+        speed: 105,
+        attackRange: 118,
+        attackDamage: 24,
+        dir: -1,
+        boss: true,
+        sheet: 'enemy'
+      }));
+      effects.push(new FloatText(2860, 264, '街亭守將'));
+    }
+
+    function playerInput(dt) {
+      if (player.dead || player.hitStun > 0) return;
+      const xAxis = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+      const yAxis = (keys.down ? 1 : 0) - (keys.up ? 1 : 0);
+      let speed = player.speed;
+      if (keys.dash && player.stamina > 8 && xAxis !== 0) {
+        speed = 365;
+        player.stamina = Math.max(0, player.stamina - 48 * dt);
+      } else {
+        player.stamina = Math.min(100, player.stamina + 24 * dt);
+      }
+      player.x += xAxis * speed * dt;
+      player.y += yAxis * speed * 0.62 * dt;
+      if (xAxis !== 0) player.dir = xAxis;
+      if (player.attackTimer <= 0) player.action = xAxis || yAxis ? 'run' : 'idle';
+      player.x = clamp(player.x, 60, WORLD_W - 160);
+      player.y = clamp(player.y, GROUND_TOP, GROUND_BOTTOM);
+      if (keys.attack && player.cooldown <= 0) {
+        const hit = actors
+          .filter(a => a.type !== 'player' && !a.dead)
+          .filter(a => Math.sign(a.x - player.x) === player.dir || Math.abs(a.x - player.x) < 24)
+          .filter(a => dist(a, player) <= player.attackRange && Math.abs(a.y - player.y) < 48)
+          .sort((a, b) => dist(a, player) - dist(b, player))[0];
+        player.attack(hit || { x: player.x + player.dir * 999, y: player.y, takeHit() {} });
+      }
+    }
+
+    function update(dt) {
+      if (state !== 'play') return;
+      playerInput(dt);
+      for (const a of actors) a.update(dt);
+      actors = actors.filter(a => a.type === 'player' || !a.dead || a.hitStun > 0);
+      for (const e of effects) e.update(dt);
+      effects = effects.filter(e => e.t < e.life);
+      cameraX = clamp(player.x - W * 0.38, 0, WORLD_W - W);
+
+      const enemies = actors.filter(a => a.type !== 'player' && !a.dead);
+      const visibleProgress = player.x > 930 + waveIndex * 760;
+      if (enemies.length === 0 && waveIndex < 3 && visibleProgress) {
+        waveIndex += 1;
+        if (waveIndex < 3) spawnWave();
+      }
+      if (!bossSpawned && player.x > 2520) spawnBoss();
+      if (bossSpawned && enemies.length === 0 && !victory) {
+        victory = true;
+        endGame('勝利', '街亭守將已破，糧道暢通。');
+      }
+      if (player.dead) endGame('敗北', '再整軍備戰，別急著跟 Boss 講道理。');
+
+      hpFill.style.transform = `scaleX(${clamp(player.hp / player.maxHp, 0, 1)})`;
+      staminaFill.style.transform = `scaleX(${clamp(player.stamina / 100, 0, 1)})`;
+      scoreText.textContent = String(score);
+    }
+
+    function drawBackground() {
+      ctx.fillStyle = '#6f8d9a';
+      ctx.fillRect(0, 0, W, H);
+      const cx = cameraX;
+
+      ctx.fillStyle = '#d6b06e';
+      ctx.beginPath();
+      ctx.moveTo(-cx * 0.15, 254);
+      for (let i = 0; i < 18; i++) {
+        ctx.lineTo(i * 260 - (cx * 0.15 % 260), 190 + Math.sin(i * 1.3) * 28);
+      }
+      ctx.lineTo(W, 300);
+      ctx.lineTo(0, 300);
+      ctx.fill();
+
+      ctx.fillStyle = '#594234';
+      for (let i = -1; i < 16; i++) {
+        const x = i * 360 - (cx * 0.45 % 360);
+        ctx.fillRect(x, 216, 220, 92);
+        ctx.fillRect(x + 26, 170, 44, 46);
+        ctx.fillRect(x + 142, 170, 44, 46);
+        ctx.fillStyle = '#74513b';
+        ctx.fillRect(x - 16, 296, 260, 22);
+        ctx.fillStyle = '#594234';
+      }
+
+      ctx.fillStyle = '#362519';
+      ctx.fillRect(0, GROUND_TOP - 16, W, 16);
+      ctx.fillStyle = '#7b583c';
+      ctx.fillRect(0, GROUND_TOP, W, H - GROUND_TOP);
+      ctx.fillStyle = 'rgba(37, 22, 13, 0.22)';
+      for (let i = -1; i < 30; i++) {
+        const x = i * 140 - (cx % 140);
+        ctx.fillRect(x, GROUND_TOP + 18, 88, 5);
+        ctx.fillRect(x + 28, GROUND_TOP + 78, 110, 5);
+        ctx.fillRect(x - 10, GROUND_TOP + 134, 96, 5);
+      }
+
+      ctx.fillStyle = '#3b271a';
+      ctx.fillRect(WORLD_W - 260 - cx, 214, 220, 252);
+      ctx.fillStyle = '#8f201b';
+      ctx.fillRect(WORLD_W - 238 - cx, 184, 176, 36);
+      ctx.fillStyle = '#ffd88a';
+      ctx.font = '900 22px system-ui';
+      ctx.textAlign = 'center';
+      ctx.fillText('街亭', WORLD_W - 150 - cx, 210);
+    }
+
+    function draw() {
+      drawBackground();
+      const sorted = [...actors].sort((a, b) => a.y - b.y);
+      for (const a of sorted) a.draw();
+      for (const e of effects) e.draw();
+
+      if (state === 'play') {
+        ctx.fillStyle = 'rgba(255, 216, 138, 0.86)';
+        ctx.font = '800 14px system-ui';
+        ctx.textAlign = 'left';
+        const left = Math.max(12, 860 - cameraX);
+        if (waveIndex === 0 && player.x < 500) ctx.fillText('向右推進，J/斬鍵出招', left, 314);
+      }
+    }
+
+    function loop(t) {
+      const dt = Math.min(0.033, (t - lastTime) / 1000 || 0);
+      lastTime = t;
+      update(dt);
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    function endGame(title, body) {
+      state = 'end';
+      overlay.style.display = 'grid';
+      overlay.querySelector('h1').textContent = title;
+      overlay.querySelectorAll('p')[0].textContent = body;
+      overlay.querySelectorAll('p')[1].textContent = `斬將 ${score}。按「再戰」重新開始。`;
+      startBtn.textContent = '再戰';
+    }
+
+    function bindInputs() {
+      const keyMap = {
+        ArrowLeft: 'left', KeyA: 'left',
+        ArrowRight: 'right', KeyD: 'right',
+        ArrowUp: 'up', KeyW: 'up',
+        ArrowDown: 'down', KeyS: 'down',
+        KeyJ: 'attack', Space: 'attack',
+        KeyK: 'dash', ShiftLeft: 'dash'
+      };
+      window.addEventListener('keydown', e => {
+        const k = keyMap[e.code];
+        if (k) { keys[k] = true; e.preventDefault(); }
+      });
+      window.addEventListener('keyup', e => {
+        const k = keyMap[e.code];
+        if (k) { keys[k] = false; e.preventDefault(); }
+      });
+
+      for (const btn of document.querySelectorAll('[data-key]')) {
+        const k = btn.dataset.key;
+        const on = e => {
+          keys[k] = true;
+          btn.classList.add('active');
+          e.preventDefault();
+        };
+        const off = e => {
+          keys[k] = false;
+          btn.classList.remove('active');
+          e.preventDefault();
+        };
+        btn.addEventListener('pointerdown', on);
+        btn.addEventListener('pointerup', off);
+        btn.addEventListener('pointercancel', off);
+        btn.addEventListener('pointerleave', off);
+      }
+    }
+
+    startBtn.addEventListener('click', () => {
+      overlay.style.display = 'none';
+      resetGame();
+      state = 'play';
+    });
+
+    bindInputs();
+    Promise.all([
+      loadImage('player', 'assets/player-sheet.png'),
+      loadImage('enemy', 'assets/enemy-sheet.png')
+    ]).then(() => {
+      resetGame();
+      draw();
+      requestAnimationFrame(loop);
+    }).catch(err => {
+      overlay.querySelector('h1').textContent = '素材載入失敗';
+      overlay.querySelectorAll('p')[0].textContent = err.message;
+      startBtn.style.display = 'none';
+    });
+  </script>
+</body>
+</html>
